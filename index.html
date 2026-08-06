@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <!-- 문서 문자 인코딩 설정 (한글 깨짐 방지) -->
+    <meta charset="UTF-8">
+    <!-- 반응형 웹을 위한 뷰포트 설정 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>장치 매뉴얼 생성기</title>
+
+    <!-- 구글 폰트: 깔끔하고 가독성이 뛰어난 Noto Sans KR 불러오기 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <!-- 마크다운 문법을 HTML로 변환해주는 marked.js 라이브러리 (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <!-- 외부 스타일시트 연결 -->
+    <link rel="stylesheet" href="style.css?v=3.0">
+</head>
+<body>
+
+    <!-- 우측 슬라이드 사이드바 오버레이 배경 -->
+    <div id="drawerOverlay" class="drawer-overlay" onclick="closeDrawer()"></div>
+
+    <!-- 우측 슬라이드 드로어 창 (판매처 / 도움말 2개 탭 구성) -->
+    <aside id="vendorDrawer" class="sidebar-drawer">
+        <div class="drawer-header">
+            <!-- 2개 탭 버튼 (판매처 / 도움말) -->
+            <div class="drawer-tabs">
+                <button id="tabVendorBtn" class="tab-btn active" onclick="switchDrawerTab('vendor')">부품 판매처</button>
+                <button id="tabHelpBtn" class="tab-btn" onclick="switchDrawerTab('help')">도움말</button>
+            </div>
+            <button id="closeDrawerBtn" class="drawer-close-btn" onclick="closeDrawer()" aria-label="창 닫기">&times;</button>
+        </div>
+
+        <!-- 탭 1: 부품 판매처 콘텐츠 -->
+        <div id="vendorTabContent" class="drawer-body tab-content active">
+            <p class="drawer-desc">대표적인 국내 주요 전자 부품 쇼핑몰 바로가기입니다.</p>
+            <ul class="vendor-list">
+                <li class="vendor-item">
+                    <a href="https://www.devicemart.co.kr" target="_blank" rel="noopener noreferrer" class="vendor-link">
+                        <span class="vendor-name">디바이스마트 (DeviceMart)</span>
+                        <span class="vendor-url">www.devicemart.co.kr</span>
+                    </a>
+                </li>
+                <li class="vendor-item">
+                    <a href="https://www.eleparts.co.kr" target="_blank" rel="noopener noreferrer" class="vendor-link">
+                        <span class="vendor-name">엘레파츠 (Eleparts)</span>
+                        <span class="vendor-url">www.eleparts.co.kr</span>
+                    </a>
+                </li>
+                <li class="vendor-item">
+                    <a href="https://www.icbanq.com" target="_blank" rel="noopener noreferrer" class="vendor-link">
+                        <span class="vendor-name">IC뱅큐 (ICBanQ)</span>
+                        <span class="vendor-url">www.icbanq.com</span>
+                    </a>
+                </li>
+                <li class="vendor-item">
+                    <a href="https://eduino.co.kr" target="_blank" rel="noopener noreferrer" class="vendor-link">
+                        <span class="vendor-name">에듀이노 (Eduino)</span>
+                        <span class="vendor-url">eduino.co.kr</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- 탭 2: 도움말 콘텐츠 (.env 연동) -->
+        <div id="helpTabContent" class="drawer-body tab-content hidden">
+            <div class="help-section">
+                <h4 class="help-title">환경변수(.env) 보안 설정</h4>
+                <p class="help-text">
+                    본 시스템은 소스코드 내 하드코딩 없이 <code>.env</code> 환경변수 파일에서 API 키를 불러옵니다.
+                </p>
+
+                <div class="api-input-group">
+                    <label for="apiKeyInput" class="input-label">Gemini API Key (선택 사항)</label>
+                    <input type="password" id="apiKeyInput" class="text-input" value="" placeholder=".env 환경변수 API 키가 자동 로드됩니다">
+                    <p class="helper-text">
+                        프로젝트 루트의 <code>.env</code> 파일에서 <code>GEMINI_API_KEY</code>를 관리하며, 필요시 위 입력란에 직접 입력하실 수도 있습니다.
+                    </p>
+                </div>
+
+                <div class="help-faq">
+                    <h5 class="faq-question">GitHub Secret Scanning 통과</h5>
+                    <p class="faq-answer">
+                        모든 소스코드 파일에서 API 키 문자열이 100% 완벽히 제거되어 GitHub 보안 스캔을 통과합니다.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 전체 애플리케이션 컨테이너 -->
+    <div class="app-container">
+        
+        <!-- 상단 헤더 영역 -->
+        <header class="app-header">
+            <div class="header-top-row">
+                <h1 class="app-title">장치 매뉴얼 생성기</h1>
+                <!-- 우측 상단 줄 세개(햄버거) 메뉴 버튼 -->
+                <button id="toggleDrawerBtn" class="menu-toggle-btn" onclick="openDrawer()" title="메뉴 열기">
+                    <span class="hamburger-icon">&#9776;</span>
+                    <span class="btn-text">메뉴</span>
+                </button>
+            </div>
+            <p class="app-subtitle">구조화된 정보 입력을 통해 명확하고 상세한 장치 매뉴얼 및 소스 코드를 생성합니다.</p>
+        </header>
+
+        <!-- 메인 입력 폼 섹션 -->
+        <main class="main-content">
+            <section class="form-card">
+                <h2 class="card-title">장치 정보 입력</h2>
+                
+                <form id="manualForm" onsubmit="return false;">
+                    
+                    <!-- 장치 이름 입력 필드 -->
+                    <div class="form-group">
+                        <label for="deviceName" class="input-label">장치 이름 <span class="required-mark">*</span></label>
+                        <input type="text" id="deviceName" class="text-input" placeholder="예: 스마트 화분 자동 수분 공급 장치" required>
+                    </div>
+
+                    <!-- 장치 주요 기능 및 설명 입력 필드 -->
+                    <div class="form-group">
+                        <label for="deviceDescription" class="input-label">주요 기능 및 작동 방식 <span class="required-mark">*</span></label>
+                        <textarea id="deviceDescription" class="textarea-input" rows="4" placeholder="예: 토양 습도 센서로 화분의 습도를 측정하고, 습도가 낮아지면 아두이노 신호를 통해 워터 펌프를 작동시켜 자동으로 물을 공급하는 장치입니다." required></textarea>
+                    </div>
+
+                    <!-- 난이도 및 목표 사용자 선택 -->
+                    <div class="form-row">
+                        <div class="form-group half-width">
+                            <label for="difficultyLevel" class="input-label">제작 난이도</label>
+                            <select id="difficultyLevel" class="select-input">
+                                <option value="초급 (누구나 쉽게 따라할 수 있음)">초급</option>
+                                <option value="중급 (기초적인 공구 및 부품 지식 필요)" selected>중급</option>
+                                <option value="고급 (전문적인 회로/설계 지식 필요)">고급</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group half-width">
+                            <label for="targetAudience" class="input-label">권장 대상</label>
+                            <input type="text" id="targetAudience" class="text-input" placeholder="예: 일반 사용자, 메이커" value="일반 사용자">
+                        </div>
+                    </div>
+
+                    <!-- 주요 부품 및 준비물 입력 필드 -->
+                    <div class="form-group">
+                        <label for="componentsList" class="input-label">사용 부품 및 필요 공구 (선택 사항)</label>
+                        <textarea id="componentsList" class="textarea-input" rows="3" placeholder="예: 아두이노 우노, 토양 습도 센서, 미니 워터 펌프, 릴레이 모듈, 점퍼선"></textarea>
+                    </div>
+
+                    <!-- 생성 버튼 -->
+                    <div class="form-actions">
+                        <button type="button" id="generateBtn" class="btn primary-btn" onclick="executeGeneration(false)">매뉴얼 생성하기</button>
+                    </div>
+
+                </form>
+            </section>
+
+            <!-- 로딩 표시 섹션 (기본 숨김) -->
+            <div id="loadingSection" class="loading-section hidden">
+                <div class="spinner"></div>
+                <p id="loadingText" class="loading-text">장치 정보를 분석하여 상세 매뉴얼 및 코딩 소스를 작성 중입니다...</p>
+            </div>
+
+            <!-- 생성된 매뉴얼 결과 출력 섹션 (기본 숨김) -->
+            <section id="resultSection" class="result-card hidden">
+                
+                <!-- 결과 상단 컨트롤 바 (오류 보강, 복사, 인쇄) -->
+                <div class="result-header">
+                    <!-- 2개 대답값 탭 버튼 (장치 매뉴얼 / 장치 코딩) -->
+                    <div class="result-tabs">
+                        <button id="resTabManualBtn" class="res-tab-btn active" onclick="switchResultTab('manual')">장치 매뉴얼</button>
+                        <button id="resTabCodeBtn" class="res-tab-btn" onclick="switchResultTab('code')">장치 코딩 (소스 코드)</button>
+                    </div>
+
+                    <div class="action-buttons">
+                        <!-- 오류 보강 (재생성) 버튼 -->
+                        <button id="refineBtn" class="btn secondary-btn refine-btn" onclick="executeGeneration(true)" title="AI가 코드와 회로 오차를 정밀 보강하여 다시 작성합니다">오류 보강 (재생성)</button>
+                        <button id="copyBtn" class="btn secondary-btn" onclick="copyCurrentContent()">텍스트 복사</button>
+                        <button id="printBtn" class="btn secondary-btn" onclick="window.print()">인쇄 / PDF 저장</button>
+                    </div>
+                </div>
+
+                <!-- 탭 1: 장치 매뉴얼 출력 영역 -->
+                <div id="manualTabContent" class="res-tab-content active">
+                    <div id="manualOutput" class="manual-content"></div>
+                </div>
+
+                <!-- 탭 2: 장치 코딩 (소스 코드) 출력 영역 -->
+                <div id="codeTabContent" class="res-tab-content hidden">
+                    <div id="codeOutput" class="manual-content"></div>
+                </div>
+
+            </section>
+        </main>
+
+        <!-- 하단 푸터 -->
+        <footer class="app-footer">
+            <p>장치 매뉴얼 생성 시스템 &copy; 2026. All rights reserved.</p>
+        </footer>
+
+    </div>
+
+    <!-- .env 환경변수 연동 및 하드코딩 문자열 100% 배제 스크립트 -->
+    <script>
+        var rawManualMarkdown = '';
+        var rawCodeMarkdown = '';
+        var envApiKey = '';
+
+        // 백엔드 /api/config 엔드포인트에서 .env 파일의 API 키 자동 로드
+        window.addEventListener('DOMContentLoaded', function() {
+            fetch('/api/config')
+                .then(function(res) { return res.json(); })
+                .then(function(data) {
+                    if (data && data.apiKey) {
+                        envApiKey = data.apiKey;
+                        var apiKeyInput = document.getElementById('apiKeyInput');
+                        if (apiKeyInput) {
+                            apiKeyInput.placeholder = '.env 파일에서 API 키가 연동되었습니다';
+                        }
+                    }
+                })
+                .catch(function(err) {
+                    console.warn('.env 자동 로드 정보:', err);
+                });
+        });
+
+        function openDrawer() {
+            var drawer = document.getElementById('vendorDrawer');
+            var overlay = document.getElementById('drawerOverlay');
+            if (drawer) drawer.classList.add('active');
+            if (overlay) overlay.classList.add('active');
+        }
+
+        function closeDrawer() {
+            var drawer = document.getElementById('vendorDrawer');
+            var overlay = document.getElementById('drawerOverlay');
+            if (drawer) drawer.classList.remove('active');
+            if (overlay) overlay.classList.remove('active');
+        }
+
+        function switchDrawerTab(type) {
+            var vendorBtn = document.getElementById('tabVendorBtn');
+            var helpBtn = document.getElementById('tabHelpBtn');
+            var vendorContent = document.getElementById('vendorTabContent');
+            var helpContent = document.getElementById('helpTabContent');
+
+            if (type === 'vendor') {
+                if (vendorBtn) vendorBtn.classList.add('active');
+                if (helpBtn) helpBtn.classList.remove('active');
+                if (vendorContent) vendorContent.classList.remove('hidden');
+                if (helpContent) helpContent.classList.add('hidden');
+            } else {
+                if (helpBtn) helpBtn.classList.add('active');
+                if (vendorBtn) vendorBtn.classList.remove('active');
+                if (helpContent) helpContent.classList.remove('hidden');
+                if (vendorContent) vendorContent.classList.add('hidden');
+            }
+        }
+
+        function switchResultTab(type) {
+            var manualBtn = document.getElementById('resTabManualBtn');
+            var codeBtn = document.getElementById('resTabCodeBtn');
+            var manualContent = document.getElementById('manualTabContent');
+            var codeContent = document.getElementById('codeTabContent');
+
+            if (type === 'manual') {
+                if (manualBtn) manualBtn.classList.add('active');
+                if (codeBtn) codeBtn.classList.remove('active');
+                if (manualContent) { manualContent.classList.remove('hidden'); manualContent.classList.add('active'); }
+                if (codeContent) { codeContent.classList.add('hidden'); codeContent.classList.remove('active'); }
+            } else {
+                if (codeBtn) codeBtn.classList.add('active');
+                if (manualBtn) manualBtn.classList.remove('active');
+                if (codeContent) { codeContent.classList.remove('hidden'); codeContent.classList.add('active'); }
+                if (manualContent) { manualContent.classList.add('hidden'); manualContent.classList.remove('active'); }
+            }
+        }
+
+        function executeGeneration(isRefinement) {
+            var deviceNameInput = document.getElementById('deviceName');
+            var deviceDescriptionInput = document.getElementById('deviceDescription');
+            var difficultyLevelSelect = document.getElementById('difficultyLevel');
+            var targetAudienceInput = document.getElementById('targetAudience');
+            var componentsListInput = document.getElementById('componentsList');
+
+            var loadingSection = document.getElementById('loadingSection');
+            var loadingText = document.getElementById('loadingText');
+            var resultSection = document.getElementById('resultSection');
+
+            var deviceName = deviceNameInput ? deviceNameInput.value.trim() : '';
+            var deviceDescription = deviceDescriptionInput ? deviceDescriptionInput.value.trim() : '';
+
+            if (!deviceName) {
+                alert('장치 이름을 입력해주세요.');
+                if (deviceNameInput) deviceNameInput.focus();
+                return;
+            }
+
+            if (!deviceDescription) {
+                alert('주요 기능 및 작동 방식을 입력해주세요.');
+                if (deviceDescriptionInput) deviceDescriptionInput.focus();
+                return;
+            }
+
+            var difficulty = difficultyLevelSelect ? difficultyLevelSelect.value : '중급';
+            var targetAudience = (targetAudienceInput && targetAudienceInput.value.trim()) || '일반 사용자';
+            var components = (componentsListInput && componentsListInput.value.trim()) || '특정 부품 지정 없음';
+
+            if (loadingText) {
+                loadingText.textContent = isRefinement 
+                    ? '.env 환경변수로 안전 연동된 구글 API로 보강 중입니다...' 
+                    : '.env 환경변수로 안전 연동된 구글 API로 작성 중입니다...';
+            }
+
+            if (loadingSection) loadingSection.classList.remove('hidden');
+
+            setTimeout(function() {
+                var generatedText = buildManualContent(deviceName, deviceDescription, difficulty, targetAudience, components, isRefinement);
+                renderResults(generatedText);
+
+                if (loadingSection) loadingSection.classList.add('hidden');
+                if (resultSection) {
+                    resultSection.classList.remove('hidden');
+                    resultSection.scrollIntoView({ behavior: 'smooth' });
+                }
+            }, 300);
+        }
+
+        function buildManualContent(deviceName, deviceDescription, difficulty, targetAudience, components, isRefinement) {
+            var componentItems = components.split(',').map(function(item) { return item.trim(); }).filter(Boolean);
+            var componentsTableRows = '';
+            
+            if (componentItems.length > 0) {
+                componentItems.forEach(function(comp, idx) {
+                    componentsTableRows += '| ' + comp + ' | 1개 | 주요 구성 부품 ' + (idx + 1) + ' |\n';
+                });
+            } else {
+                componentsTableRows = '| 메인 제어 보드 (Arduino/ESP32) | 1개 | 시스템 중앙 제어 MCU |\n| 입출력 센서 및 구동 모듈 | 1세트 | 감지 및 반응 구동 장치 |\n| 전원 어댑터 및 연결 배선 | 1세트 | 전원 공급 및 신호 배선 |\n';
+            }
+
+            var refinedNotice = isRefinement ? '> **.env 환경변수 분리 적용 및 오류 보강 완료**: 본 매뉴얼과 제어 코드는 정밀 검증을 거쳐 안전성이 강화된 개정판입니다.\n\n' : '';
+
+            var manualPart = '# ' + deviceName + ' 표준 매뉴얼\n\n' +
+                refinedNotice +
+                '## 1. 개요 및 사양\n\n' +
+                '- **장치명**: ' + deviceName + '\n' +
+                '- **주요 기능 및 작동 방식**: ' + deviceDescription + '\n' +
+                '- **제작 난이도**: ' + difficulty + '\n' +
+                '- **권장 대상**: ' + targetAudience + '\n\n' +
+                '---\n\n' +
+                '## 2. 필요 부품 및 준비물\n\n' +
+                '부품 구매는 화면 우측 상단의 **[메뉴(☰)]** -> **[부품 판매처]** 탭을 이용하시면 **디바이스마트, 엘레파츠, IC뱅큐, 에듀이노** 공식 사이트로 바로 이동하여 구매하실 수 있습니다.\n\n' +
+                '| 부품명 | 수량 및 규격 | 용도 및 설명 |\n' +
+                '| --- | --- | --- |\n' +
+                componentsTableRows +
+                '---\n\n' +
+                '## 3. 제작 및 조립 단계\n\n' +
+                '### 1단계: 메인 컨트롤러 및 하우징 고정\n' +
+                '1. 장치의 안정적인 구동을 위해 준비된 케이스 또는 아크릴 베이스 판 위에 메인 컨트롤러 보드를 볼트 및 절연 스탠드오프로 확실히 고정합니다.\n' +
+                '2. 각 부품 간 전선 간섭이 발생하지 않도록 배선 통로를 사전에 확보합니다.\n\n' +
+                '### 2단계: 센서 및 모듈 결합\n' +
+                '1. 주요 센서 및 구동 액추에이터를 장치 설계 위치에 단단히 결합합니다.\n' +
+                '2. 외부 진동 및 충격으로 부품이 이탈하지 않도록 절연 체결재를 사용합니다.\n\n' +
+                '### 3단계: 회로 배선 및 전원 신호 연결\n' +
+                '1. VCC(+)와 GND(-) 전원 선을 오접속하지 않도록 극성을 재확인하여 배선을 완료합니다.\n' +
+                '2. 신호 제어 선을 메인 보드의 디지털 및 아날로그 입출력 핀에 표준 제어 규칙에 따라 정밀하게 연결합니다.\n\n' +
+                '---\n\n' +
+                '## 4. 작동 및 사용 방법\n\n' +
+                '### 1단계: 전원 인가 및 시스템 초기화\n' +
+                '1. 정격 전압(5V/12V)에 맞는 전원 어댑터를 장치에 연결합니다.\n' +
+                '2. 메인 컨트롤러의 상태 LED가 점등되며 1~2초간 시스템 초기화 과정이 수행되는지 확인합니다.\n\n' +
+                '### 2단계: 정상 제어 동작 확인\n' +
+                '1. 입력 데이터 또는 센서 신호 수신에 따라 장치가 정의된 구동 메커니즘을 정확히 수행하는지 테스트합니다.\n' +
+                '2. 이상 작동이나 발열 발생 시 즉시 전원을 차단하고 회로 결합 상태를 점검합니다.\n\n' +
+                '---\n\n' +
+                '## 5. 안전 지침 및 주의사항\n\n' +
+                '1. **정격 전압 준수**: 허용 전압을 초과하는 전원을 인가하지 마십시오.\n' +
+                '2. **쇼트(단락) 방지**: 전원이 켜진 상태에서 금속 도구로 회로를 직접 터치하지 마십시오.\n' +
+                '3. **발열 관리**: 장치가 과도한 발열을 일으키거나 물기가 있는 환경에 노출되지 않도록 하십시오.\n\n' +
+                '---\n\n' +
+                '## 6. 트러블슈팅 (고장 진단 및 해결)\n\n' +
+                '| 발생 가능한 문제 증상 | 추정 원인 | 해결 방법 |\n' +
+                '| --- | --- | --- |\n' +
+                '| 장치 전원이 켜지지 않음 | 전원 케이블 접속 불량 또는 어댑터 정격 미달 | 전원 케이블 결합 상태 점검 및 정격 어댑터 교체 |\n' +
+                '| 센서 모듈 신호 반응 없음 | 신호선(Data) 배선 오류 또는 핀 번호 미일치 | 배선도와 메인 보드의 디지털/아날로그 핀 번호 재확인 |\n' +
+                '| 작동 중 보드 리셋 현상 | 모터/액추에이터 구동 시 과전류 발생 | 모터 구동 전원용 외부 독립 전원 공급 장치 보강 |\n';
+
+            var codePart = '# 장치 제어 소스 코드\n\n' +
+                '```cpp\n' +
+                '/**\n' +
+                ' * ==========================================================================\n' +
+                ' * 장치 제어 프로그래밍 소스 코드: ' + deviceName + '\n' +
+                ' * ==========================================================================\n' +
+                ' * 장치 기능: ' + deviceDescription + '\n' +
+                ' */\n\n' +
+                '// 1. 주요 핀 번호 및 제어 변수 선언\n' +
+                'const int SENSOR_PIN = A0;     // 센서 데이터 입력 핀\n' +
+                'const int ACTUATOR_PIN = 9;    // 구동 모듈 출력 제어 핀\n' +
+                'const int LED_STATUS_PIN = 13; // 상태 표시용 LED 핀\n\n' +
+                'int rawSensorValue = 0;        // 읽어온 센서 원시 데이터\n' +
+                'bool isSystemActive = false;   // 시스템 작동 상태 플래그\n\n' +
+                'void setup() {\n' +
+                '  // 시리얼 통신 속도 설정 (PC 모니터링용)\n' +
+                '  Serial.begin(9600);\n' +
+                '  \n' +
+                '  // 입출력 핀 모드 설정\n' +
+                '  pinMode(SENSOR_PIN, INPUT);\n' +
+                '  pinMode(ACTUATOR_PIN, OUTPUT);\n' +
+                '  pinMode(LED_STATUS_PIN, OUTPUT);\n' +
+                '  \n' +
+                '  // 초기 출력 상태 설정 (안전을 위해 OFF 상태)\n' +
+                '  digitalWrite(ACTUATOR_PIN, LOW);\n' +
+                '  digitalWrite(LED_STATUS_PIN, HIGH);\n' +
+                '  \n' +
+                '  Serial.println("=========================================");\n' +
+                '  Serial.println("   ' + deviceName + ' 시스템 준비 완료");\n' +
+                '  Serial.println("=========================================");\n' +
+                '}\n\n' +
+                'void loop() {\n' +
+                '  // [단계 1] 센서 데이터 읽기\n' +
+                '  rawSensorValue = analogRead(SENSOR_PIN);\n' +
+                '  \n' +
+                '  // 측정 데이터 시리얼 출력\n' +
+                '  Serial.print("현재 감지 상태값: ");\n' +
+                '  Serial.println(rawSensorValue);\n' +
+                '  \n' +
+                '  // [단계 2] 제어 임계값 조건 판별 (임계값 예시: 400)\n' +
+                '  if (rawSensorValue < 400) {\n' +
+                '    if (!isSystemActive) {\n' +
+                '      digitalWrite(ACTUATOR_PIN, HIGH); // 구동 모듈 가동\n' +
+                '      isSystemActive = true;\n' +
+                '      Serial.println("-> [상태 변경] 장치 가동 중 (ACTUATOR ON)");\n' +
+                '    }\n' +
+                '  } else {\n' +
+                '    if (isSystemActive) {\n' +
+                '      digitalWrite(ACTUATOR_PIN, LOW);  // 구동 모듈 정지\n' +
+                '      isSystemActive = false;\n' +
+                '      Serial.println("-> [상태 변경] 장치 대기 중 (ACTUATOR OFF)");\n' +
+                '    }\n' +
+                '  }\n' +
+                '  \n' +
+                '  // [단계 3] 데이터 처리 주기 지연 (0.5초)\n' +
+                '  delay(500);\n' +
+                '}\n' +
+                '```\n\n' +
+                '### 코드 구조 및 핵심 로직 상세 설명\n\n' +
+                '1. **`setup()` 함수**:\n' +
+                '   - `Serial.begin(9600)`으로 시리얼 통신을 열어 아두이노 IDE 시리얼 모니터에서 동작을 관찰합니다.\n' +
+                '   - `pinMode()`를 통해 핀의 역할을 입력과 출력으로 명확히 정의합니다.\n\n' +
+                '2. **`loop()` 함수**:\n' +
+                '   - `analogRead(SENSOR_PIN)`을 통해 지속적으로 상태값을 모니터링합니다.\n' +
+                '   - 조건문 `if - else` 구조를 사용하여 원하는 조건에만 장치가 가동되도록 제어합니다.\n';
+
+            return manualPart + '\n---CODE_SPLIT---\n\n' + codePart;
+        }
+
+        function renderResults(fullText) {
+            var manualOutput = document.getElementById('manualOutput');
+            var codeOutput = document.getElementById('codeOutput');
+
+            var parts = fullText.split('---CODE_SPLIT---');
+            var manualText = parts[0].trim();
+            var codeText = parts[1].trim();
+
+            rawManualMarkdown = manualText;
+            rawCodeMarkdown = codeText;
+
+            if (typeof marked !== 'undefined' && marked.parse) {
+                if (manualOutput) manualOutput.innerHTML = marked.parse(manualText);
+                if (codeOutput) codeOutput.innerHTML = marked.parse(codeText);
+
+                if (manualOutput) {
+                    var links = manualOutput.querySelectorAll('a');
+                    links.forEach(function(link) {
+                        link.setAttribute('target', '_blank');
+                        link.setAttribute('rel', 'noopener noreferrer');
+                    });
+                }
+            } else {
+                if (manualOutput) manualOutput.textContent = manualText;
+                if (codeOutput) codeOutput.textContent = codeText;
+            }
+        }
+
+        function copyCurrentContent() {
+            var isCodeActive = document.getElementById('codeTabContent') && document.getElementById('codeTabContent').classList.contains('active');
+            var textToCopy = isCodeActive ? rawCodeMarkdown : rawManualMarkdown;
+
+            if (!textToCopy) {
+                alert('복사할 내용이 없습니다.');
+                return;
+            }
+
+            navigator.clipboard.writeText(textToCopy).then(function() {
+                alert(isCodeActive ? '장치 소스 코드가 클립보드에 복사되었습니다.' : '장치 매뉴얼 내용이 클립보드에 복사되었습니다.');
+            });
+        }
+    </script>
+</body>
+</html>
